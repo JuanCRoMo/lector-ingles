@@ -157,6 +157,10 @@ details.paste textarea{min-height:120px;margin-top:8px}
         <div class="row" style="margin-top:8px"><button id="goText" type="button">Procesar texto</button></div>
       </details>
     </div>
+    <h3 style="margin-top:28px">Mis páginas leídas</h3>
+    <p class="note">Cada página queda guardada con su texto, traducciones, glosario y preguntas. Abrirlas otra vez no gasta cupo de la IA.</p>
+    <input type="search" id="psearch" placeholder="Buscar en mis páginas" aria-label="Buscar en mis páginas" class="hide">
+    <div class="list" id="plist"></div>
   </div>
   <div class="reader" id="reader">
     <div class="rhead"><div><h2 id="rtitle"></h2><p class="es" id="rtitle_es"></p></div><button type="button" id="newPage">Nueva página</button></div>
@@ -221,6 +225,7 @@ details.paste textarea{min-height:120px;margin-top:8px}
 <section id="t-vocab" class="hide">
   <h2 class="big">Mi vocabulario</h2>
   <div class="row"><input id="vsearch" type="search" placeholder="Buscar palabra" aria-label="Buscar palabra" style="flex:1"><button id="vcopy" type="button">Copiar lista</button></div>
+  <div class="row" style="margin-top:10px" id="vfil"><button type="button" class="sm pri" data-f="all">Todo</button><button type="button" class="sm" data-f="w">Palabras</button><button type="button" class="sm" data-f="f">Frases</button></div>
   <div class="list" id="vlist"></div>
 </section>
 
@@ -587,6 +592,7 @@ function route() {
   document.querySelectorAll('#nav a').forEach(a => { if (a.getAttribute('href') === '#' + h) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   TABS.forEach(x => $('t-' + x).classList.toggle('hide', x !== h));
   if (h === 'inicio') renderHome();
+  if (h === 'leer') renderPageList();
   if (h === 'lecciones') lesson ? openLesson(lesson) : renderLessons();
   if (h === 'vocab') renderVocab();
   if (h === 'repaso') renderFlash();
@@ -723,7 +729,7 @@ $('goText').onclick = () => { const t = $('pasted').value.trim(); if (t.length <
 const WORD = /[A-Za-z][A-Za-z'’-]*/g;
 const key = w => w.toLowerCase().replace(/[’]/g, "'").replace(/^'+|'+$/g, '');
 const glossFor = w => { const k = key(w); return (S.page?.glossary || []).find(g => key(g.word) === k || key(g.lemma || '') === k); };
-const vocabFor = w => { const k = key(w); return Object.values(S.vocab).find(v => key(v.word) === k || key(v.lemma || '') === k); };
+const vocabFor = w => { const k = key(w); return Object.values(S.vocab).find(v => v.type !== 'frase' && (key(v.word) === k || key(v.lemma || '') === k)); };
 
 function renderSentence(s, idx) {
   const span = el('span', 'sent'); span.dataset.en = s.en; span.dataset.i = idx;
@@ -755,7 +761,8 @@ function openPage(p) {
       const tr = el('div', 'trans'); tr.id = 'tr' + i; tr.append(el('div', '', s.es || ''));
       if (s.verbs?.length) tr.append(el('div', 'tenses', 'Verbos: ' + s.verbs.map(v => v.t + ' → ' + v.tense).join(' · ')));
       const gb = btn('¿Por qué se escribe así? (gramática)', 'sm'); gb.dataset.a = 'gram'; gb.dataset.i = i; gb.style.marginTop = '6px';
-      tr.append(gb, el('div', 'gram'));
+      const sv = btn(phraseSaved(s.en) ? 'Frase guardada' : 'Guardar frase y traducción', 'sm'); sv.dataset.a = 'savep'; sv.dataset.i = i; sv.style.margin = '6px 0 0 6px';
+      tr.append(gb, sv, el('div', 'gram'));
       const pr = el('div', 'pron'); pr.id = 'pr' + i;
       P.append(tr, pr);
     });
@@ -770,13 +777,30 @@ function openPage(p) {
   (p.glossary || []).forEach(x => { const d = el('div'); d.append(el('b', '', x.word), el('span', 'ipa', x.ipa || ''), el('small', '', (x.es || '') + (x.pos ? ' · ' + x.pos : '')), el('small', '', x.def || '')); d.onclick = () => openWord(x.word, findSentence(x.word)); g.append(d); });
   scrollTo(0, 0);
 }
+function renderPageList() {
+  const box = $('plist'), q = ($('psearch').value || '').toLowerCase(); box.textContent = '';
+  $('psearch').classList.toggle('hide', S.pages.length < 4);
+  const list = S.pages.filter(p => !q || (p.title || '').toLowerCase().includes(q) || (p.title_es || '').toLowerCase().includes(q) || JSON.stringify(p.paragraphs).toLowerCase().includes(q));
+  if (!list.length) { box.append(el('p', 'empty', S.pages.length ? 'No hay coincidencias.' : 'Todavía no has leído páginas.')); return; }
+  list.forEach(p => {
+    const it = el('div', 'item'), t = el('div'), n = (p.paragraphs || []).flat().length;
+    t.append(el('b', '', p.title || 'Página'), el('small', '', (p.title_es ? p.title_es + ' · ' : '') + n + ' oraciones · ' + new Date(p.created).toLocaleDateString('es-CO', { day: 'numeric', month: 'short' })));
+    const r = el('div', 'row'), del = btn('Borrar', 'sm');
+    del.onclick = () => { if (del.dataset.ok) { S.pages = S.pages.filter(x => x.id !== p.id); savePages(); renderPageList(); } else { del.dataset.ok = 1; del.textContent = '¿Seguro? Toca otra vez'; } };
+    r.append(btn('Abrir', 'pri sm', () => openPage(p)), del); it.append(t, r); box.append(it);
+  });
+}
 function jumpTo(i) { setTimeout(() => { const s = document.querySelector('.sent[data-i="' + i + '"]'); if (s) { s.classList.add('now'); s.scrollIntoView({ block: 'center' }); setTimeout(() => s.classList.remove('now'), 2500); } }, 250); }
 const findSentence = w => { const k = key(w); return (S.sents || []).find(s => (s.en.match(WORD) || []).some(m => key(m) === k))?.en || ''; };
+function phraseId(t) { let h = 0; for (const c of t) h = (h * 31 + c.charCodeAt(0)) | 0; return 'frase-' + (h >>> 0).toString(36); }
+const phraseSaved = t => !!S.vocab[phraseId(t)];
 const markSaved = () => document.querySelectorAll('#text .w').forEach(w => w.classList.toggle('saved', !!vocabFor(w.dataset.w)));
 
 $('verbs').onchange = e => $('text').classList.toggle('showverbs', e.target.checked);
 $('allTrans').onchange = e => document.querySelectorAll('.trans').forEach(t => t.classList.toggle('on', e.target.checked));
-$('newPage').onclick = () => { stopSpeak(); S.page = null; $('reader').classList.remove('on'); $('intro').classList.remove('hide'); };
+$('newPage').textContent = 'Nueva página o mis páginas';
+$('newPage').onclick = () => { stopSpeak(); S.page = null; $('reader').classList.remove('on'); $('intro').classList.remove('hide'); renderPageList(); };
+$('psearch').oninput = renderPageList;
 $('playSum').onclick = () => sayOne(S.page?.summary || '');
 $('playAll').onclick = async () => {
   if (!S.page) return; stopSpeak(); const my = speakRun;
@@ -796,6 +820,12 @@ $('text').addEventListener('click', async e => {
   setLast(i);
   if (b.dataset.a === 'play') { track('sents'); stopSpeak(); const sp = document.querySelector('.sent[data-i="' + i + '"]'); sp.classList.add('now'); await say(s.en); sp.classList.remove('now'); }
   if (b.dataset.a === 'tr') $('tr' + i).classList.toggle('on');
+  if (b.dataset.a === 'savep') {
+    const id = phraseId(s.en);
+    if (S.vocab[id]) { delete S.vocab[id]; b.textContent = 'Guardar frase y traducción'; }
+    else { S.vocab[id] = { id, type: 'frase', word: s.en, lemma: '', ipa: '', pos: 'frase', es: s.es || '', def: (s.verbs || []).map(v => v.t + ' → ' + v.tense).join(' · '), parts: '', example: '', source: S.page?.title || '', added: Date.now(), box: 0, due: Date.now(), reviews: 0 }; track('words'); b.textContent = 'Frase guardada'; }
+    saveVocab();
+  }
   if (b.dataset.a === 'mic') {
     const box = $('pr' + i); box.classList.add('on'); box.textContent = '';
     const msg = el('div', 'note'); box.append(msg);
@@ -925,17 +955,20 @@ function openLesson(id) {
    ===================================================================== */
 function renderVocab() {
   const box = $('vlist'), q = key($('vsearch').value || ''); box.textContent = '';
-  const list = Object.values(S.vocab).filter(v => !q || key(v.word).includes(q) || (v.es || '').toLowerCase().includes(q)).sort((a, b) => b.added - a.added);
+  const list = Object.values(S.vocab).filter(v => (vf === 'all' || (vf === 'f') === (v.type === 'frase')) && (!q || v.word.toLowerCase().includes(q) || (v.es || '').toLowerCase().includes(q))).sort((a, b) => b.added - a.added);
   if (!list.length) { box.append(el('p', 'empty', q ? 'No hay coincidencias.' : 'Aún no guardas palabras. Mientras lees, toca una palabra y pulsa "Agregar a mi vocabulario".')); return; }
   list.forEach(v => {
     const it = el('div', 'item'), t = el('div'), top = el('div', 'row');
-    top.append(el('b', '', v.word), el('span', 'note', v.ipa ? '/' + v.ipa.replace(/^\/|\/$/g, '') + '/' : ''), el('span', 'box', 'Nivel ' + (v.box || 0) + '/6'));
+    const wb = el('b', '', v.word); if (v.type === 'frase') { wb.style.fontSize = '16px'; wb.style.fontFamily = 'Literata,serif'; }
+    top.append(wb, el('span', 'note', v.ipa ? '/' + v.ipa.replace(/^\/|\/$/g, '') + '/' : ''), el('span', 'box', 'Nivel ' + (v.box || 0) + '/6'));
     t.append(top, el('small', '', v.es + (v.pos ? ' · ' + v.pos : '')), el('small', '', v.example ? '“' + v.example + '”' : ''));
     const r = el('div', 'row'); r.append(btn('Escuchar', 'sm', () => sayOne(v.word, 0.85)), btn('Quitar', 'sm', () => { delete S.vocab[v.id]; saveVocab(); renderVocab(); }));
     it.append(t, r); box.append(it);
   });
 }
 $('vsearch').oninput = renderVocab;
+let vf = 'all';
+$('vfil').onclick = e => { const b = e.target.closest('button'); if (!b) return; vf = b.dataset.f; $('vfil').querySelectorAll('button').forEach(x => x.classList.toggle('pri', x === b)); renderVocab(); };
 $('vcopy').onclick = async () => { const t = Object.values(S.vocab).map(v => v.word + '\t' + (v.ipa || '') + '\t' + v.es + '\t' + (v.example || '')).join('\n'); try { await navigator.clipboard.writeText(t); $('vcopy').textContent = 'Copiada'; } catch (e) { $('vcopy').textContent = 'No se pudo copiar'; } setTimeout(() => $('vcopy').textContent = 'Copiar lista', 2000); };
 
 function renderFlash() {
@@ -947,10 +980,11 @@ function renderFlash() {
     box.append(f); return;
   }
   const v = list[0];
-  f.append(el('div', 'note', list.length + ' por repasar'), el('div', 'word', v.word));
+  const wd = el('div', 'word', v.word); if (v.type === 'frase') { wd.style.fontSize = '22px'; wd.style.fontFamily = 'Literata,serif'; wd.style.lineHeight = '1.45'; }
+  f.append(el('div', 'note', list.length + ' por repasar' + (v.type === 'frase' ? ' · frase: ¿qué significa?' : '')), wd);
   if (v.example) { const ex = el('div', 'ex'), k = key(v.word); let last = 0; v.example.replace(WORD, (m, off) => { if (key(m) === k) { ex.append(v.example.slice(last, off), el('mark', '', m)); last = off + m.length; } return m; }); ex.append(v.example.slice(last)); f.append(ex); }
   const r0 = el('div', 'row'), mm = el('div', 'note'); r0.style.justifyContent = 'center';
-  r0.append(btn('Escuchar', '', () => sayOne(v.word, 0.85)), btn('Decirla', '', () => listenOnce(h => mm.textContent = norm(h).includes(key(v.word)) ? 'Bien pronunciada.' : 'Escuché "' + h + '". Inténtalo de nuevo.', t => mm.textContent = t)));
+  r0.append(btn('Escuchar', '', () => sayOne(v.word, 0.85)), btn('Decirla', '', () => listenOnce(h => { if (v.type === 'frase') { const { score } = compare(v.word, h); track('prac'); track('prSum', score); mm.textContent = 'Precisión ' + score + '%'; } else mm.textContent = norm(h).includes(key(v.word)) ? 'Bien pronunciada.' : 'Escuché "' + h + '". Inténtalo de nuevo.'; }, t => mm.textContent = t)));
   f.append(r0, mm);
   const back = el('div', 'back hide');
   back.append(el('div', 'es', v.es), el('div', '', v.def || ''), el('div', 'note', (v.ipa ? '/' + v.ipa.replace(/^\/|\/$/g, '') + '/ · ' : '') + (v.parts || '')));
