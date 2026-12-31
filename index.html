@@ -195,13 +195,22 @@ nav#nav .n:empty{display:none}
 .rtop .t{flex:1}
 .rtop h2{font-size:clamp(24px,4.5vw,36px);line-height:1.1;margin:0;font-weight:500;color:var(--blue)}
 .rtop .es{color:var(--soft);margin:2px 0 0;font-size:15px}
-.tools{position:sticky;top:var(--hh,52px);z-index:4;background:var(--bg);padding:8px 0;display:flex;gap:6px;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--line)}
-.tools label{display:flex;gap:6px;align-items:center;font-size:15px;min-height:36px}
-.tools select{width:auto;min-height:36px;padding:4px 8px}
-.spd{display:flex;gap:6px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:0 10px;min-height:36px}
-.spd span{font:600 14px Jost,sans-serif;color:var(--blue);min-width:3.2em;text-align:right}
-.spd input{width:110px;accent-color:var(--blue);height:28px}
+.tools{position:sticky;top:var(--hh,52px);z-index:4;background:var(--bg);padding:6px 0;display:flex;gap:6px;align-items:center;border-bottom:1px solid var(--line);flex-wrap:nowrap}
+.tools .grow{flex:1}
+.tb{min-height:40px;height:40px;padding:0 12px;font-size:15px;border-radius:12px;flex:none}
+.tb.ic{width:40px;padding:0;font-size:15px;display:grid;place-items:center}
+.tb.chipb{padding:0 10px;font-weight:600;color:var(--blue)}
+.tb[aria-expanded=true]{background:var(--verb);border-color:var(--blue)}
 .rprog{position:absolute;left:0;bottom:-1px;height:3px;background:var(--blue);width:0}
+.pop{position:absolute;right:0;top:calc(100% + 6px);width:min(320px,calc(100vw - 32px));background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.16);padding:14px;display:grid;gap:10px;z-index:8}
+.presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.presets button{min-height:40px;font-size:15px}
+.presets button.on{background:var(--blue);color:#fff;border-color:var(--blue);font-weight:600}
+.custom{display:grid;gap:4px;font-size:14px;color:var(--soft)}
+.custom input{width:100%;accent-color:var(--blue);height:28px}
+.scale{display:flex;justify-content:space-between;font-size:12px;color:var(--soft);margin-top:-6px}
+.tg{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:40px;font-size:15px}
+.tg input[type=checkbox]{width:22px;height:22px;accent-color:var(--blue)}
 .text{font-family:Literata,Georgia,serif;font-size:var(--fs,19px);line-height:1.75;max-width:70ch}
 .para{margin:22px 0}
 .sent{border-radius:6px;padding:2px 0;transition:background .2s}
@@ -232,16 +241,26 @@ nav#nav .n:empty{display:none}
 <section id="t-leer" class="hide">
   <div class="rtop"><button class="sm" type="button" id="backProj" aria-label="Volver al proyecto">←</button><div class="t"><h2 id="rtitle"></h2><p class="es" id="rtitle_es"></p></div></div>
   <div class="tools" id="tools">
-    <button class="pri sm" id="playAll" type="button">▶ Escuchar</button>
-    <button id="backBtn" type="button" class="sm hide" aria-label="Oración anterior" title="Oración anterior">⏮</button>
-    <button id="pauseBtn" type="button" class="sm pri hide">❚❚ Pausar</button>
-    <button id="fwdBtn" type="button" class="sm hide" aria-label="Oración siguiente" title="Oración siguiente">⏭</button>
-    <button id="stopAll" type="button" class="sm hide" aria-label="Detener" title="Detener">■</button>
-    <label class="spd" title="Velocidad de la voz"><span id="rateVal">0.85×</span><input type="range" id="rate" min="0.5" max="1.5" step="0.05" value="0.85" aria-label="Velocidad de la voz"></label>
-    <label><input type="checkbox" id="verbs" checked> Verbos</label>
-    <label><input type="checkbox" id="allTrans"> Traducciones</label>
-    <button class="sm" type="button" id="fsDown" aria-label="Letra más pequeña">A−</button><button class="sm" type="button" id="fsUp" aria-label="Letra más grande">A+</button>
+    <button class="pri tb" id="playAll" type="button" aria-label="Escuchar la página">▶ Escuchar</button>
+    <button id="pauseBtn" type="button" class="pri tb ic hide" aria-label="Pausar" title="Pausar">❚❚</button>
+    <button id="backBtn" type="button" class="tb ic hide" aria-label="Oración anterior" title="Oración anterior">⏮</button>
+    <button id="fwdBtn" type="button" class="tb ic hide" aria-label="Oración siguiente" title="Oración siguiente">⏭</button>
+    <button id="stopAll" type="button" class="tb ic hide" aria-label="Detener" title="Detener">■</button>
+    <span class="grow"></span>
+    <button id="spdBtn" type="button" class="tb chipb" aria-label="Velocidad de la voz" aria-expanded="false"><span id="rateVal">0.85×</span></button>
+    <button id="viewBtn" type="button" class="tb chipb" aria-label="Opciones de lectura" aria-expanded="false">Aa</button>
     <i class="rprog" id="rprog"></i>
+    <div class="pop hide" id="spdPop" role="dialog" aria-label="Velocidad">
+      <b>Velocidad de la voz</b>
+      <div class="presets" id="presets"><button type="button" data-r="0.7">Lento</button><button type="button" data-r="1">Normal</button><button type="button" data-r="1.25">Rápido</button></div>
+      <label class="custom">Personalizar <input type="range" id="rate" min="0.5" max="1.5" step="0.05" value="0.85" aria-label="Velocidad personalizada"></label>
+      <div class="scale"><span>0.5×</span><span>1×</span><span>1.5×</span></div>
+    </div>
+    <div class="pop hide" id="viewPop" role="dialog" aria-label="Opciones de lectura">
+      <label class="tg"><span>Marcar verbos y su tiempo</span><input type="checkbox" id="verbs" checked></label>
+      <label class="tg"><span>Mostrar todas las traducciones</span><input type="checkbox" id="allTrans"></label>
+      <div class="tg"><span>Tamaño de letra</span><span class="row"><button class="sm" type="button" id="fsDown" aria-label="Letra más pequeña">A−</button><button class="sm" type="button" id="fsUp" aria-label="Letra más grande">A+</button></span></div>
+    </div>
   </div>
   <div class="text" id="text"></div>
   <div class="extra">
@@ -741,7 +760,8 @@ function pickVoice() { const vs = voices(); return vs.find(v => v.name === S.voi
 const R = { state: 'idle', idx: 0 };
 function readUI() {
   const st = R.state;
-  $('playAll').classList.toggle('hide', st === 'play'); $('playAll').textContent = st === 'pause' ? '▶ Continuar' : '▶ Escuchar';
+  $('playAll').classList.toggle('hide', st === 'play'); $('playAll').textContent = st === 'pause' ? '▶' : '▶ Escuchar';
+  $('playAll').classList.toggle('ic', st === 'pause'); $('playAll').setAttribute('aria-label', st === 'pause' ? 'Continuar' : 'Escuchar la página'); $('playAll').title = st === 'pause' ? 'Continuar' : 'Escuchar la página';
   $('pauseBtn').classList.toggle('hide', st !== 'play');
   ['backBtn', 'fwdBtn', 'stopAll'].forEach(i => $(i).classList.toggle('hide', st === 'idle'));
 }
@@ -1083,7 +1103,6 @@ async function playFrom(i, one = false) {
   else stopSpeak();
 }
 $('playAll').onclick = () => { if (!S.page) return; playFrom(R.state === 'pause' ? R.idx : 0); };
-$('playAll').title = 'Leer en voz alta (después de una oración suelta, sigue desde la siguiente)';
 $('pauseBtn').onclick = () => { speakRun++; try { speechSynthesis.cancel(); } catch (e) {} R.state = 'pause'; readUI(); markSent(R.idx, false); };
 const step = d => { const n = sentEls().length, j = Math.min(n - 1, Math.max(0, R.idx + d)); if (R.state === 'play') playFrom(j, R.one); else { R.idx = j; markSent(j); } };
 $('backBtn').onclick = () => step(-1);
@@ -1091,10 +1110,23 @@ $('fwdBtn').onclick = () => step(1);
 $('stopAll').onclick = stopSpeak;
 /* Velocidad: barra de 0.5× a 1.5× en pasos de 0.05. Se guarda en el teléfono.
    Si está leyendo, al soltar la barra repite la oración actual con la nueva velocidad. */
-const showRate = () => $('rateVal').textContent = (+$('rate').value).toFixed(2).replace(/0$/, '') + '×';
+const showRate = () => { const v = +$('rate').value; $('rateVal').textContent = v.toFixed(2).replace(/0$/, '').replace(/\.0$/, '') + '×'; $('presets').querySelectorAll('button').forEach(b => b.classList.toggle('on', Math.abs(+b.dataset.r - v) < 0.001)); };
+const setRate = v => { $('rate').value = v; S.rate = +$('rate').value; save('rate', S.rate); showRate(); if (R.state === 'play') playFrom(R.idx, R.one); };
 $('rate').value = S.rate; showRate();
 $('rate').oninput = showRate;
-$('rate').onchange = () => { S.rate = +$('rate').value; save('rate', S.rate); showRate(); if (R.state === 'play') playFrom(R.idx, R.one); };
+$('rate').onchange = () => setRate($('rate').value);
+$('presets').onclick = e => { const b = e.target.closest('button[data-r]'); if (b) setRate(b.dataset.r); };
+/* Ventanitas de velocidad y de opciones de lectura: se abren con su botón y se
+   cierran al tocar fuera de ellas. */
+function togglePop(btnId, popId) {
+  const open = $(popId).classList.contains('hide');
+  closePops(); if (open) { $(popId).classList.remove('hide'); $(btnId).setAttribute('aria-expanded', 'true'); }
+}
+function closePops() { ['spdPop', 'viewPop'].forEach(p => $(p).classList.add('hide')); ['spdBtn', 'viewBtn'].forEach(b => $(b).setAttribute('aria-expanded', 'false')); }
+$('spdBtn').onclick = e => { e.stopPropagation(); togglePop('spdBtn', 'spdPop'); };
+$('viewBtn').onclick = e => { e.stopPropagation(); togglePop('viewBtn', 'viewPop'); };
+document.addEventListener('click', e => { if (!e.target.closest('.pop')) closePops(); });
+addEventListener('hashchange', closePops);
 
 $('text').addEventListener('click', async e => {
   const w = e.target.closest('.w'); if (w) { setLast(+w.closest('.sent').dataset.i); openWord(w.dataset.w, w.closest('.sent').dataset.en); return; }
