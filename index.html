@@ -201,6 +201,8 @@ nav#nav .n:empty{display:none}
 .tb.ic{width:40px;padding:0;font-size:15px;display:grid;place-items:center}
 .tb.chipb{padding:0 10px;font-weight:600;color:var(--blue)}
 .tb[aria-expanded=true]{background:var(--verb);border-color:var(--blue)}
+.tb[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff}
+@media(max-width:380px){.tools{gap:4px}.tb.ic{width:36px}.tb.chipb{padding:0 8px}.tb{padding:0 10px}}
 .rprog{position:absolute;left:0;bottom:-1px;height:3px;background:var(--blue);width:0}
 .pop{position:absolute;right:0;top:calc(100% + 6px);width:min(320px,calc(100vw - 32px));background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.16);padding:14px;display:grid;gap:10px;z-index:8}
 .presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
@@ -247,6 +249,7 @@ nav#nav .n:empty{display:none}
     <button id="fwdBtn" type="button" class="tb ic hide" aria-label="Oración siguiente" title="Oración siguiente">⏭</button>
     <button id="stopAll" type="button" class="tb ic hide" aria-label="Detener" title="Detener">■</button>
     <span class="grow"></span>
+    <button id="esBtn" type="button" class="tb chipb" aria-pressed="false" aria-label="Traducir todo" title="Mostrar u ocultar todas las traducciones">ES</button>
     <button id="spdBtn" type="button" class="tb chipb" aria-label="Velocidad de la voz" aria-expanded="false"><span id="rateVal">0.85×</span></button>
     <button id="viewBtn" type="button" class="tb chipb" aria-label="Opciones de lectura" aria-expanded="false">Aa</button>
     <i class="rprog" id="rprog"></i>
@@ -1063,7 +1066,7 @@ function renderPage(p) {
   });
   S.sents = (p.paragraphs || []).flat();
   box.style.setProperty('--fs', S.fs + 'px');
-  box.classList.toggle('showverbs', $('verbs').checked); $('allTrans').checked = false;
+  box.classList.toggle('showverbs', $('verbs').checked); setAllTrans(false);
   $('summary').textContent = p.summary || '';
   const q = $('questions'); q.textContent = '';
   (p.questions || []).forEach((x, i) => { const d = el('details', 'q'); d.append(el('summary', '', (i + 1) + '. ' + x.q), el('div', '', x.a), el('div', 'note', x.a_es || '')); q.append(d); });
@@ -1080,7 +1083,10 @@ const markSaved = () => document.querySelectorAll('#text .w').forEach(w => w.cla
 
 $('backProj').onclick = () => go(S.proj ? 'proyecto-' + S.proj.id : 'biblioteca');
 $('verbs').onchange = e => $('text').classList.toggle('showverbs', e.target.checked);
-$('allTrans').onchange = e => document.querySelectorAll('.trans').forEach(t => t.classList.toggle('on', e.target.checked));
+/* Traducir todo: el botón ES de la barra y la opción dentro de Aa hacen lo mismo. */
+function setAllTrans(on) { $('allTrans').checked = on; $('esBtn').setAttribute('aria-pressed', on); document.querySelectorAll('.trans').forEach(t => t.classList.toggle('on', on)); }
+$('allTrans').onchange = e => setAllTrans(e.target.checked);
+$('esBtn').onclick = () => setAllTrans(!$('allTrans').checked);
 const setFs = d => { S.fs = Math.min(26, Math.max(15, S.fs + d)); save('fs', S.fs); $('text').style.setProperty('--fs', S.fs + 'px'); };
 $('fsDown').onclick = () => setFs(-1); $('fsUp').onclick = () => setFs(1);
 $('playSum').onclick = () => sayOne(S.page?.summary || '');
