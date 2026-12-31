@@ -9,7 +9,7 @@
   - Las consultas a la IA (Gemini, etc.) nunca se guardan ni se tocan.
   Si cambias la lista de archivos, sube el número de VERSION.
 */
-const VERSION = 'lector-v3';
+const VERSION = 'lector-v4';
 const APP = ['./', './index.html', './lecciones.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-192.png', './icons/maskable-512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png'];
 
 self.addEventListener('install', e => {
