@@ -1063,19 +1063,25 @@ $('playSum').onclick = () => sayOne(S.page?.summary || '');
 addEventListener('scroll', () => { if (S.tab !== 'leer') return; const t = $('text'), r = t.getBoundingClientRect(), h = t.offsetHeight - innerHeight * .6; $('rprog').style.width = Math.max(0, Math.min(100, -r.top / Math.max(1, h) * 100)) + '%'; }, { passive: true });
 const sentEls = () => [...document.querySelectorAll('#text .sent')];
 function markSent(i, scroll = true) { const ss = sentEls(); ss.forEach(s => s.classList.remove('now')); if (ss[i]) { ss[i].classList.add('now'); if (scroll) ss[i].scrollIntoView({ block: 'center', behavior: 'smooth' }); } }
-async function playFrom(i) {
+/* one = true: lee solo esa oración (botón ▶ de cada oración). Al terminar queda
+   en pausa lista para seguir con la siguiente usando "Continuar". */
+async function playFrom(i, one = false) {
   speakRun++; try { speechSynthesis.cancel(); } catch (e) {} const my = speakRun, ss = sentEls();
-  R.state = 'play'; readUI();
+  R.state = 'play'; R.one = one; readUI();
   for (let k = Math.max(0, i); k < ss.length; k++) {
     if (my !== speakRun) return;
     R.idx = k;
-    await say(ss[k].dataset.en, rate(), () => { if (my === speakRun) { markSent(k); setLast(k); track('sents'); } });
+    await say(ss[k].dataset.en, rate(), () => { if (my === speakRun) { markSent(k, !one); setLast(k); track('sents'); } });
+    if (one) break;
   }
-  if (my === speakRun) stopSpeak();
+  if (my !== speakRun) return;
+  if (one && R.idx < ss.length - 1) { R.state = 'pause'; R.idx++; R.one = false; readUI(); }
+  else stopSpeak();
 }
 $('playAll').onclick = () => { if (!S.page) return; playFrom(R.state === 'pause' ? R.idx : 0); };
+$('playAll').title = 'Leer en voz alta (después de una oración suelta, sigue desde la siguiente)';
 $('pauseBtn').onclick = () => { speakRun++; try { speechSynthesis.cancel(); } catch (e) {} R.state = 'pause'; readUI(); markSent(R.idx, false); };
-const step = d => { const n = sentEls().length, j = Math.min(n - 1, Math.max(0, R.idx + d)); if (R.state === 'play') playFrom(j); else { R.idx = j; markSent(j); } };
+const step = d => { const n = sentEls().length, j = Math.min(n - 1, Math.max(0, R.idx + d)); if (R.state === 'play') playFrom(j, R.one); else { R.idx = j; markSent(j); } };
 $('backBtn').onclick = () => step(-1);
 $('fwdBtn').onclick = () => step(1);
 $('stopAll').onclick = stopSpeak;
@@ -1085,7 +1091,7 @@ $('text').addEventListener('click', async e => {
   const w = e.target.closest('.w'); if (w) { setLast(+w.closest('.sent').dataset.i); openWord(w.dataset.w, w.closest('.sent').dataset.en); return; }
   const b = e.target.closest('button'); if (!b) return; const i = +b.dataset.i, s = S.sents[i];
   setLast(i);
-  if (b.dataset.a === 'play') { track('sents'); stopSpeak(); const sp = document.querySelector('.sent[data-i="' + i + '"]'); sp.classList.add('now'); await say(s.en); sp.classList.remove('now'); }
+  if (b.dataset.a === 'play') playFrom(i, true);
   if (b.dataset.a === 'tr') $('tr' + i).classList.toggle('on');
   if (b.dataset.a === 'savep') {
     const id = phraseId(s.en);
