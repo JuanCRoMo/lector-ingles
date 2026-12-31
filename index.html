@@ -65,7 +65,7 @@ nav::-webkit-scrollbar{display:none}
 nav a{flex:none;color:var(--coralInk);text-decoration:none;font-weight:500;padding:9px 11px;border-radius:9px;font-size:15px}
 nav a[aria-current=page]{background:var(--panel);color:var(--ink)}
 nav .n{font-size:12px;background:var(--blue);color:#fff;border-radius:9px;padding:1px 6px;margin-left:3px}
-@media(max-width:640px){header h1{display:none}nav{margin-left:0}}
+@media(max-width:640px){header h1{display:none}header .in{padding:4px 8px}nav{margin-left:0;flex-wrap:wrap;overflow:visible;gap:2px}nav a{padding:7px 9px;font-size:14px}}
 </style>
 <header><div class="in">
   <h1>Lector</h1>
@@ -112,7 +112,7 @@ details.paste textarea{min-height:120px;margin-top:8px}
 .rhead{display:flex;gap:12px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;padding:20px 0 12px;border-bottom:1px solid var(--line)}
 .rhead h2{font-size:clamp(28px,4.5vw,40px);line-height:1.05;margin:0;font-weight:500;color:var(--blue)}
 .rhead .es{color:var(--soft);margin:4px 0 0}
-.tools{position:sticky;top:50px;z-index:4;background:var(--bg);padding:8px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--line)}
+.tools{position:sticky;top:var(--hh,50px);z-index:4;background:var(--bg);padding:8px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--line)}
 .tools label{display:flex;gap:6px;align-items:center;font-size:15px;min-height:40px}
 .tools select{width:auto;min-height:40px}
 .text{font-family:Literata,Georgia,serif;font-size:19px;line-height:1.75;max-width:70ch}
@@ -311,6 +311,7 @@ code{background:var(--verb);border-radius:5px;padding:1px 6px;font-size:14px;ove
 
     <div class="card set" style="gap:12px">
       <h3>Servicio de IA</h3>
+      <p class="note" id="aiNow"></p>
       <label class="f">Servicio
         <select id="prov"></select>
       </label>
@@ -629,6 +630,7 @@ function renderHome() {
   const box = $('home'); box.textContent = '';
   const card = (cls, k, title, text, label, fn) => { const c = el('div', 'card ' + cls); if (k != null) c.append(el('b', 'k', String(k))); c.append(el('h3', '', title)); if (text) c.append(el('p', 'note', text)); if (label) c.append(btn(label, 'pri', fn)); box.append(c); };
   if (!hasAI()) card('setup', null, 'Configura tu IA gratis', 'Para leer fotos necesitas una clave de Google AI Studio. Toma unos 3 minutos y no cuesta nada. Las lecciones funcionan sin ella.', 'Ver la guía', () => go('ajustes'));
+  else card('', null, 'Tu IA', (PROV[S.ai.prov]?.name || S.ai.prov) + ' · ' + S.ai.model, 'Cambiar clave o modelo', () => go('ajustes'));
   const s = streak(); card('hot', s, s === 1 ? 'día seguido' : 'días seguidos', s ? 'Sigue así: hoy cuenta si lees, repasas o haces una lección.' : 'Empieza tu racha hoy con una lección o una página.', null);
   const l = S.prog.last, p = l && S.pages.find(x => x.id === l.id);
   if (p) card('', null, 'Continuar leyendo', p.title, 'Seguir donde quedé', () => { openPage(p); jumpTo(l.i); });
@@ -690,7 +692,7 @@ async function processPage(images, text) {
     S.pages = [p, ...S.pages]; savePages(); track('pages');
     $('clear').click(); $('pasted').value = ''; setStatus('');
     openPage(p); setLast(0);
-  } catch (e) { setStatus(e.message || 'Algo falló. Intenta de nuevo.'); }
+  } catch (e) { setStatus((e.message || 'Algo falló. Intenta de nuevo.') + ' Para cambiar la clave o el modelo ve a Ajustes (menú de arriba).'); }
   finally { clearInterval(tick); $('go').disabled = $('goText').disabled = false; }
 }
 $('go').onclick = () => processPage(S.files.slice(), null);
@@ -990,6 +992,7 @@ Object.entries(PROV).forEach(([k, p]) => { const o = el('option', '', p.name); o
 function renderSettings() {
   $('name').value = S.name; $('prov').value = S.ai.prov; $('key').value = S.ai.key; $('model').value = S.ai.model; $('base').value = S.ai.base || '';
   provUI(); fillVoices();
+  $('aiNow').textContent = hasAI() ? 'Ahora usas: ' + PROV[S.ai.prov].name + ' · ' + S.ai.model + '. Para cambiar, pega otra clave o elige otro modelo y toca Guardar y probar.' : 'Todavía no has configurado una IA.';
 }
 function provUI() {
   const p = PROV[$('prov').value];
@@ -1037,6 +1040,7 @@ $('saveAi').onclick = async () => {
   $('aimsg').className = 'note'; $('aimsg').textContent = 'Probando conexión…'; $('saveAi').disabled = true;
   try {
     const r = await ai('Reply with exactly: OK');
+    $('aiNow').textContent = 'Ahora usas: ' + PROV[S.ai.prov].name + ' · ' + S.ai.model + '.';
     $('aimsg').className = 'note okmsg'; $('aimsg').textContent = 'Conexión correcta con ' + S.ai.model + ' (respondió: ' + r.trim().slice(0, 30) + '). Ya puedes leer páginas.';
   } catch (e) { $('aimsg').className = 'note errmsg'; $('aimsg').textContent = e.message; }
   $('saveAi').disabled = false;
@@ -1057,6 +1061,8 @@ $('testVoice').onclick = () => sayOne('Animals regulate their body temperature i
 if (!S.name) $('welcome').classList.remove('hide');
 $('wgo').onclick = () => { S.name = $('wname').value.trim(); if (!S.name) { $('wname').focus(); return; } save('name', S.name); $('welcome').classList.add('hide'); go(hasAI() ? 'inicio' : 'ajustes'); };
 $('wname').addEventListener('keydown', e => { if (e.key === 'Enter') $('wgo').click(); });
+const setHH = () => document.documentElement.style.setProperty('--hh', document.querySelector('header').offsetHeight + 'px');
+addEventListener('resize', setHH); setHH();
 refreshCounts(); route();
 }
 </script>
