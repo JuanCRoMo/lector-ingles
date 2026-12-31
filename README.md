@@ -1,6 +1,9 @@
 # Lector de inglés científico
 
-App web para leer libros de ciencia en inglés a partir de fotos de sus páginas. Sirve para aprender inglés mientras estudias.
+App web para leer libros y artículos de ciencia en inglés a partir de fotos, PDF o texto pegado. Sirve para aprender inglés mientras estudias.
+
+- **Proyectos:** cada libro o artículo tiene su propio espacio, con sus páginas (ordenadas por número de página) y sus palabras.
+- **PDF:** el texto se extrae dentro del navegador con pdf.js. A la IA solo se le envía texto, que es más exacto que una foto. Si el PDF es escaneado, la página se lee como imagen.
 
 - Toma una foto de la página y la IA copia el texto oración por oración.
 - Las traducciones empiezan ocultas: las destapas solo cuando las necesitas.
