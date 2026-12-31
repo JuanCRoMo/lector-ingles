@@ -164,7 +164,7 @@ nav#nav .n:empty{display:none}
 .pdfbox .range{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .pdfbox label{display:grid;gap:2px;font-size:14px}
 .pageitem{justify-content:flex-start;flex-wrap:nowrap}
-.pageitem .num{font:600 15px Jost,sans-serif;color:var(--blue);background:var(--verb);border-radius:10px;padding:6px 8px;min-width:54px;text-align:center;flex:none}
+.pageitem .num{font:600 15px Jost,sans-serif;color:var(--blue);background:var(--verb);border:1px dashed var(--blue);border-radius:10px;padding:0 8px;min-height:40px;min-width:60px;text-align:center;flex:none}
 .pageitem .tx{flex:1}
 
 </style>
@@ -182,7 +182,7 @@ nav#nav .n:empty{display:none}
       <button type="button" id="txtBtn"><svg viewBox="0 0 24 24"><path d="M4 7V4h16v3M9 20h6M12 4v16"/></svg>Pegar texto</button>
     </div>
     <div class="thumbs" id="thumbs"></div>
-    <div class="row hide" id="ready"><button class="pri" id="go" type="button">Leer esta página</button><button id="clear" type="button">Quitar fotos</button></div>
+    <div class="row hide" id="ready"><button class="pri" id="go" type="button">Leer esta página</button><button id="batchStop" type="button" class="hide">Detener</button><button id="clear" type="button">Quitar fotos</button></div>
     <div class="hide" id="pasteBox"><textarea id="pasted" rows="6" placeholder="Pega aquí un párrafo o una página en inglés"></textarea><div class="row" style="margin-top:8px"><button class="pri" id="goText" type="button">Procesar texto</button><button id="cancelText" type="button">Cancelar</button></div></div>
     <div class="pdfbox hide" id="pdfBox">
       <b id="pdfName"></b>
@@ -194,6 +194,7 @@ nav#nav .n:empty{display:none}
     <div class="status" id="status" aria-live="polite"></div>
   </div>
   <h3>Páginas leídas</h3>
+  <p class="note">Ordenadas por número de página. Toca el número para corregirlo y cambiar el orden.</p>
   <input type="search" id="psearch" placeholder="Buscar en este proyecto" aria-label="Buscar en este proyecto" class="hide">
   <div class="list" id="plist"></div>
 </section>
@@ -561,6 +562,14 @@ a.wr{display:inline-flex;align-items:center;min-height:36px;padding:0 11px;font-
   <p class="note" id="pmMsg"></p>
 </div></div>
 
+<div class="modal hide" id="pnModal"><div class="card">
+  <h3>Número de página</h3>
+  <p class="note" id="pnTitle"></p>
+  <label>Página del libro<input type="text" id="pnInput" inputmode="text" placeholder="Por ejemplo: 12" autocomplete="off"></label>
+  <p class="note">Las páginas se ordenan por este número. Si dos van en la misma página usa 12a y 12b. Déjalo vacío para mandarla al final.</p>
+  <div class="row"><button class="pri" type="button" id="pnSave">Guardar</button><button type="button" id="pnCancel">Cancelar</button></div>
+</div></div>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="lecciones.js"></script>
@@ -623,7 +632,7 @@ const saveProg = () => save('prog', S.prog);
 function track(field, n = 1) { const d = S.prog.days[today()] ||= {}; d[field] = (d[field] || 0) + n; saveProg(); }
 function setLast(i) { if (!S.page) return; S.prog.last = { id: S.page.id, i, title: S.page.title || 'Página' }; const pj = projById(S.page.projectId); if (pj) { pj.lastPage = S.page.id; pj.lastAt = Date.now(); saveProjects(); } saveProg(); }
 const projById = id => S.projects.find(p => p.id === id);
-const num = p => { const n = parseInt(p.bookPage, 10); return isNaN(n) ? 1e9 : n; };
+const num = p => { const m = String(p.bookPage || '').match(/(\d+)\s*([a-z]?)/i); return m ? +m[1] + (m[2] ? (m[2].toLowerCase().charCodeAt(0) - 96) / 100 : 0) : 1e9; };
 const pagesOf = id => S.pages.filter(p => p.projectId === id).sort((a, b) => (num(a) - num(b)) || (a.created - b.created));
 const wordsOf = id => Object.values(S.vocab).filter(v => v.projectId === id);
 
@@ -711,7 +720,16 @@ const toB64 = blob => new Promise((res, rej) => { const f = new FileReader(); f.
 /* fast = true: para tareas cortas (gramática, palabras) se usa primero un modelo
    Flash-Lite, que responde mucho más rápido; si no está disponible, se sigue con el elegido. */
 const FAST_MODEL = 'gemini-3.5-flash-lite';
-async function ai(prompt, { images = [], json = false, onRetry, fast = false } = {}) {
+/* Esquema que Gemini debe respetar al leer una página: así la respuesta llega
+   siempre como JSON válido (sin textos sueltos como /ipa/ sin comillas). */
+const STR = { type: 'STRING' };
+const PAGE_SCHEMA = { type: 'OBJECT', required: ['title', 'paragraphs'], properties: {
+  title: STR, title_es: STR, page: { type: 'STRING', nullable: true },
+  paragraphs: { type: 'ARRAY', items: { type: 'ARRAY', items: { type: 'OBJECT', required: ['en', 'es'], properties: { en: STR, es: STR, verbs: { type: 'ARRAY', items: { type: 'OBJECT', properties: { t: STR, tense: STR } } } } } } },
+  glossary: { type: 'ARRAY', items: { type: 'OBJECT', properties: { word: STR, lemma: STR, ipa: STR, pos: STR, es: STR, def: STR, parts: STR } } },
+  summary: STR,
+  questions: { type: 'ARRAY', items: { type: 'OBJECT', properties: { q: STR, a: STR, a_es: STR } } } } };
+async function ai(prompt, { images = [], json = false, onRetry, fast = false, schema = null } = {}) {
   if (!hasAI()) throw new Error('Configura tu IA en Ajustes (es gratis con Google AI Studio).');
   const a = S.ai, p = PROV[a.prov], imgs = await Promise.all(images.map(toB64));
   if (p.kind !== 'gemini') return otherCall(prompt, imgs);
@@ -722,20 +740,26 @@ async function ai(prompt, { images = [], json = false, onRetry, fast = false } =
     const m = order[n];
     if (n > 0 && order[n - 1] === FAST_MODEL && m !== FAST_MODEL) { /* el rápido no respondió: seguir sin esperar */ }
     else if (n > 0) { onRetry?.(m === a.model ? 'El modelo está saturado, reintentando…' : a.model + ' está saturado. Probando con ' + m + '…'); await new Promise(res => setTimeout(res, n === 1 ? 2500 : 800)); }
-    try { const t = await geminiCall(m, prompt, imgs, json); S.lastModel = m; return t; }
+    try { const t = await geminiCall(m, prompt, imgs, json, schema); S.lastModel = m; return t; }
     catch (e) { lastErr = e; if (!e.retry && !e.skip) throw e; }
   }
   throw lastErr;
 }
-async function geminiCall(model, prompt, imgs, json) {
+async function geminiCall(model, prompt, imgs, json, schema) {
   const parts = [{ text: prompt }, ...imgs.map(d => ({ inline_data: { mime_type: 'image/jpeg', data: d } }))];
-  const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
+  const cfg = json ? { responseMimeType: 'application/json', maxOutputTokens: 32768 } : {};
+  if (json && schema) cfg.responseSchema = schema;
+  const send = c => fetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
     method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': S.ai.key },
-    body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: json ? { responseMimeType: 'application/json' } : {} })
+    body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: c })
   });
+  let r = await send(cfg);
+  // Si algún modelo no acepta el esquema o el límite de salida, se repite sin ellos.
+  if (r.status === 400 && json) { const t = await r.clone().text(); if (/schema|maxOutputTokens|max_output_tokens/i.test(t) && !/api key|API_KEY/i.test(t)) r = await send({ responseMimeType: 'application/json' }); }
   if (!r.ok) throw await httpErr(r);
   const j = await r.json(), c = j.candidates?.[0];
   if (!c) throw new Error('El modelo no respondió' + (j.promptFeedback?.blockReason ? ' (bloqueado: ' + j.promptFeedback.blockReason + ')' : '') + '.');
+  if (c.finishReason === 'MAX_TOKENS') throw Object.assign(new Error('La respuesta salió demasiado larga y quedó cortada.'), { cut: true });
   return (c.content?.parts || []).filter(x => !x.thought).map(x => x.text || '').join('');
 }
 async function otherCall(prompt, imgs) {
@@ -754,7 +778,19 @@ async function otherCall(prompt, imgs) {
   if (!r.ok) throw await httpErr(r);
   const j = await r.json(); return j.choices?.[0]?.message?.content || '';
 }
-function parseJSON(t) { const a = t.indexOf('{'), b = t.lastIndexOf('}'); if (a < 0 || b < 0) throw new Error('La IA no devolvió el formato esperado. Intenta de nuevo o cambia de modelo.'); return JSON.parse(t.slice(a, b + 1)); }
+/* Lee el JSON que devuelve la IA. Si viene con errores típicos (pronunciación
+   escrita como /ˈfaɪn/ sin comillas, comas sobrantes, bloque ```json), los
+   repara antes de rendirse. */
+function parseJSON(t) {
+  const a = t.indexOf('{'), b = t.lastIndexOf('}');
+  if (a < 0 || b < 0) throw Object.assign(new Error('La IA no devolvió el formato esperado.'), { badJson: true });
+  let s = t.slice(a, b + 1);
+  try { return JSON.parse(s); } catch (e) {}
+  s = s.replace(/("ipa"\s*:\s*)\/([^"\n]*?)\/(\s*[,}\]])/g, '$1"$2"$3')      // "ipa": /x/  →  "ipa": "x"
+       .replace(/("ipa"\s*:\s*)\[([^"\n\]]*?)\](\s*[,}])/g, '$1"$2"$3')       // "ipa": [x]  →  "ipa": "x"
+       .replace(/,\s*([}\]])/g, '$1');                                              // comas sobrantes
+  try { return JSON.parse(s); } catch (e) { throw Object.assign(new Error('La IA devolvió la página con un error de formato.'), { badJson: true }); }
+}
 
 /* =====================================================================
    NAVEGACIÓN (por #hash: funciona el botón atrás del teléfono)
@@ -926,11 +962,20 @@ function renderPageList() {
     t.append(el('b', '', p.title || 'Página'), el('small', '', (p.title_es ? p.title_es + ' · ' : '') + n + ' oraciones · ' + fmtDate(p.created)));
     const del = btn('✕', 'sm ghost'); del.setAttribute('aria-label', 'Borrar página'); del.title = 'Borrar página';
     del.onclick = () => { if (del.dataset.ok) { S.pages = S.pages.filter(x => x.id !== p.id); savePages(); renderPageList(); renderHead(); toast('Página borrada'); } else { del.dataset.ok = 1; del.textContent = '¿Borrar?'; del.style.color = 'var(--red)'; } };
-    it.append(el('span', 'num', p.bookPage ? 'p. ' + p.bookPage : '—'), t, btn('Abrir', 'pri sm', () => go('pagina-' + p.id)), del);
+    const nb = btn(p.bookPage ? 'p. ' + p.bookPage : 'p. ?', 'num'); nb.title = 'Cambiar el número de página'; nb.setAttribute('aria-label', 'Número de página ' + (p.bookPage || 'sin número') + '. Tocar para cambiarlo');
+    nb.onclick = () => openPageNum(p);
+    it.append(nb, t, btn('Abrir', 'pri sm', () => go('pagina-' + p.id)), del);
     box.append(it);
   });
 }
 $('psearch').oninput = renderPageList;
+/* Orden de las páginas: se ordenan por el número de página del libro. Para
+   corregir el orden basta cambiar ese número (también acepta 12a, 12b…). */
+let numPage = null;
+function openPageNum(p) { numPage = p; $('pnInput').value = p.bookPage || ''; $('pnTitle').textContent = p.title || 'Página'; $('pnModal').classList.remove('hide'); setTimeout(() => { $('pnInput').focus(); $('pnInput').select(); }, 50); }
+$('pnCancel').onclick = () => $('pnModal').classList.add('hide');
+$('pnSave').onclick = () => { numPage.bookPage = $('pnInput').value.trim(); savePages(); $('pnModal').classList.add('hide'); renderPageList(); toast('Número de página guardado'); };
+$('pnInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('pnSave').click(); });
 
 /* =====================================================================
    AGREGAR PÁGINAS: foto, PDF o texto
@@ -942,13 +987,13 @@ Return ONLY a JSON object, no markdown, with this shape:
  "title_es": "Spanish translation of the title",
  "page": "page number printed on the page if visible, else null",
  "paragraphs": [[{"en": "one sentence exactly as printed", "es": "natural Spanish translation", "verbs": [{"t": "exact verb phrase as it appears in en, e.g. 'have evolved' or 'is regulated'", "tense": "tense name in Spanish, e.g. presente simple, pasado simple, presente perfecto, voz pasiva (presente), modal (can), infinitivo, gerundio"}]}]],
- "glossary": [{"word": "form in the text", "lemma": "base form", "ipa": "American IPA", "pos": "sustantivo|verbo|adjetivo|adverbio|conector|expresión", "es": "Spanish meaning in this context", "def": "very simple English definition, max 12 words", "parts": "word-part breakdown in Spanish if useful, e.g. 'hypo- (debajo) + -thermia (calor)', else ''"}],
+ "glossary": [{"word": "form in the text", "lemma": "base form", "ipa": "American IPA as a plain string, without slashes", "pos": "sustantivo|verbo|adjetivo|adverbio|conector|expresión", "es": "Spanish meaning in this context", "def": "very simple English definition, max 12 words", "parts": "word-part breakdown in Spanish if useful, e.g. 'hypo- (debajo) + -thermia (calor)', else ''"}],
  "summary": "3-4 sentences in very simple English (A2-B1 level)",
  "questions": [{"q": "comprehension question in simple English", "a": "short answer in English", "a_es": "the answer in Spanish"}]}
 Rules: paragraphs is a list of paragraphs, each a list of sentences. glossary: 12-20 words or expressions a B1 Spanish speaker would not know; prefer scientific and academic vocabulary and phrasal verbs, skip obvious cognates. 3 questions.`;
-const SRC_PHOTO = 'Transcribe the English text of the photographed page(s) exactly as printed, in reading order. Include headings and figure captions; skip running headers and stray marks. Mark unreadable words as [?].';
+const SRC_PHOTO = 'Transcribe the English text of the photographed book page exactly as printed (if both facing pages appear, transcribe only the one that fills most of the photo), in reading order. Include headings and figure captions; skip running headers and stray marks. Mark unreadable words as [?].';
 const SRC_TEXT = t => 'Use this English text exactly as given (it may come from a PDF: join words broken by line-end hyphens, ignore running headers, footers, line numbers and isolated numbers; keep headings and figure captions):\n"""' + t + '"""';
-const STATUS0 = 'Foto: de frente, con buena luz y que la página llene la pantalla. PDF: el texto se saca directo del archivo, más exacto que una foto.';
+const STATUS0 = 'Foto: una página por foto, de frente y con buena luz. Puedes elegir varias de la galería. PDF: el texto se saca directo del archivo, más exacto que una foto.';
 
 function setStatus(t, err) { $('status').textContent = t; $('status').classList.toggle('err', !!err); }
 function setBar(p) { $('bar').classList.toggle('hide', p == null); $('bar').firstElementChild.style.width = (p || 0) + '%'; }
@@ -963,13 +1008,20 @@ async function shrink(file) {
     return await new Promise(res => c.toBlob(res, 'image/jpeg', 0.88));
   } finally { URL.revokeObjectURL(url); }
 }
+/* Cada foto es una página. Se pueden elegir varias a la vez (hasta 20) y se
+   procesan de una en una; el orden final lo da el número de página impreso. */
+const MAX_PHOTOS = 20;
 async function addFiles(list) {
   $('pasteBox').classList.add('hide'); $('pdfBox').classList.add('hide');
-  for (const f of [...list].filter(f => f.type.startsWith('image/')).slice(0, 2 - S.files.length)) {
-    try { const b = await shrink(f); S.files.push(b); const im = el('img'); im.alt = 'Foto de la página'; im.src = URL.createObjectURL(b); $('thumbs').append(im); } catch (e) { setStatus('No pude abrir esa imagen. Prueba con JPG o PNG.', 1); }
+  const imgs = [...list].filter(f => f.type.startsWith('image/')), room = MAX_PHOTOS - S.files.length;
+  setStatus('Preparando fotos…');
+  for (const f of imgs.slice(0, room)) {
+    try { const b = await shrink(f); S.files.push(b); const im = el('img'); im.alt = 'Foto de página'; im.src = URL.createObjectURL(b); $('thumbs').append(im); } catch (e) { setStatus('No pude abrir una imagen. Prueba con JPG o PNG.', 1); }
   }
-  $('ready').classList.toggle('hide', !S.files.length);
-  if (S.files.length) setStatus(S.files.length + ' foto(s) lista(s). Puedes agregar otra (página izquierda y derecha) o leerla ya.');
+  const n = S.files.length;
+  $('ready').classList.toggle('hide', !n);
+  $('go').textContent = n > 1 ? 'Leer ' + n + ' páginas' : 'Leer esta página';
+  if (n) setStatus((n === 1 ? '1 foto lista.' : n + ' fotos listas: cada una se guarda como una página (' + n + ' consultas a la IA).') + (imgs.length > room ? ' Máximo ' + MAX_PHOTOS + ' por vez.' : '') + ' Puedes agregar más.');
 }
 $('gal').onclick = () => $('file').click();
 $('snap').onclick = () => $('cam').click();
@@ -991,7 +1043,17 @@ function storePage(p, extra = {}) {
 function busy(on) { ['go', 'goText', 'pdfGo', 'snap', 'gal', 'pdfBtn', 'txtBtn'].forEach(i => $(i).disabled = on); }
 async function processOne(srcPrompt, images, label, onNote) {
   if (!hasAI()) throw new Error('Primero configura tu IA en Ajustes. Es gratis con Google AI Studio.');
-  const p = parseJSON(await ai(PAGE_PROMPT.replace('SOURCE_INSTRUCTION', srcPrompt), { images, json: true, onRetry: onNote }));
+  const prompt = PAGE_PROMPT.replace('SOURCE_INSTRUCTION', srcPrompt);
+  let p;
+  try { p = parseJSON(await ai(prompt, { images, json: true, schema: PAGE_SCHEMA, onRetry: onNote })); }
+  catch (e) {
+    if (!e.badJson && !e.cut) throw e;
+    // Un segundo intento: si fueron 2 fotos y se cortó, se pide más compacto.
+    onNote?.('La respuesta llegó con un error de formato. Reintentando una vez…');
+    const p2 = prompt + (e.cut ? '\nThe answer must be shorter: glossary max 12 items, keep every sentence.' : '');
+    try { p = parseJSON(await ai(p2, { images, json: true, schema: PAGE_SCHEMA, onRetry: onNote })); }
+    catch (e2) { throw new Error((e2.badJson || e2.cut ? 'La IA devolvió la página con un error de formato dos veces. ' : e2.message + ' ') + (images.length > 1 ? 'Prueba con una sola foto a la vez.' : 'Toca "Leer esta página" otra vez.')); }
+  }
   if (!p.paragraphs?.length) throw new Error('No encontré texto en ' + label + '. Toma la foto más de cerca y con buena luz.');
   return p;
 }
@@ -1002,7 +1064,23 @@ async function runSingle(srcPrompt, images) {
   catch (e) { setStatus(e.message || 'Algo falló. Intenta de nuevo.', 1); }
   finally { clearInterval(tick); busy(false); }
 }
-$('go').onclick = () => runSingle(SRC_PHOTO, S.files.slice());
+let batchStop = false;
+$('batchStop').onclick = () => { batchStop = true; $('batchStop').disabled = true; setStatus('Deteniendo después de esta foto…'); };
+$('go').onclick = async () => {
+  const files = S.files.slice(); if (files.length === 1) return runSingle(SRC_PHOTO, files);
+  busy(true); batchStop = false; $('batchStop').classList.remove('hide'); $('batchStop').disabled = false; $('clear').disabled = true;
+  let ok = 0, fail = 0;
+  for (let k = 0; k < files.length && !batchStop; k++) {
+    setBar(k / files.length * 100);
+    const note = t => setStatus('Foto ' + (k + 1) + ' de ' + files.length + ': ' + t);
+    note('la IA está leyendo…');
+    try { storePage(await processOne(SRC_PHOTO, [files[k]], 'la foto ' + (k + 1), note)); ok++; $('thumbs').children[k]?.style.setProperty('opacity', '.35'); renderPageList(); renderHead(); }
+    catch (e) { fail++; setStatus('Foto ' + (k + 1) + ': ' + e.message); await new Promise(r => setTimeout(r, 1500)); }
+  }
+  busy(false); $('batchStop').classList.add('hide'); $('clear').disabled = false;
+  const msg = ok + (ok === 1 ? ' página guardada' : ' páginas guardadas') + (fail ? ', ' + fail + ' con error (vuelve a subir esas fotos)' : '') + (batchStop ? '. Detenido.' : '.');
+  resetAdd(); setStatus(msg + ' Quedaron ordenadas por número de página.', !!fail && !ok); toast(msg);
+};
 $('goText').onclick = () => { const t = $('pasted').value.trim(); if (t.length < 20) { setStatus('Pega al menos una oración completa.', 1); return; } runSingle(SRC_TEXT(t), []); };
 
 /* ----- PDF con pdf.js (se descarga solo la primera vez que eliges un PDF) ----- */
