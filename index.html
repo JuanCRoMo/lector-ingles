@@ -1094,10 +1094,11 @@ function jumpTo(i) { setTimeout(() => { const s = document.querySelector('.sent[
 /* Muestra la explicación de gramática guardada en la oración (no vuelve a gastar cupo). */
 function renderGram(out, g) {
   out.textContent = '';
-  (g.verbos || []).slice(0, 3).forEach(v => { const d = el('div', 'gv'); d.append(el('b', '', v.t), ' · ', el('i', '', v.tiempo || ''), el('span', '', v.porque ? ': ' + v.porque : '')); out.append(d); });
+  (g.verbos || []).forEach(v => { const d = el('div', 'gv'); d.append(el('b', '', v.t), ' · ', el('i', '', v.tiempo || ''), el('span', '', v.porque ? ': ' + v.porque : '')); out.append(d); });
   if (g.estructura) { const d = el('div', 'gs'); d.append(el('b', '', 'Estructura: '), g.estructura); out.append(d); }
   if (g.ejemplo_en) { const d = el('div', 'ge'); d.append(el('b', '', 'Ejemplo: '), g.ejemplo_en); if (g.ejemplo_es) d.append(el('span', 'note', ' — ' + g.ejemplo_es)); out.append(d); }
   if (!out.childElementCount) out.textContent = 'No se pudo armar la explicación. Toca otra vez.';
+  const again = btn('Volver a explicar', 'sm ghost'); again.dataset.a = 'regram'; again.dataset.i = out.closest('.trans').id.slice(2); again.style.justifySelf = 'start'; out.append(again);
 }
 const findSentence = w => { const k = key(w); return (S.sents || []).find(s => (s.en.match(WORD) || []).some(m => key(m) === k))?.en || ''; };
 const markSaved = () => document.querySelectorAll('#text .w').forEach(w => w.classList.toggle('saved', !!vocabFor(w.dataset.w)));
@@ -1176,6 +1177,7 @@ $('text').addEventListener('click', async e => {
       const line = el('div'); parts.forEach(([w, ok]) => line.append(el('span', ok ? 'ok' : 'no', w), ' ')); box.append(line, el('div', 'note', 'Escuché: "' + heard + '"'));
     }, m => msg.textContent = m);
   }
+  if (b.dataset.a === 'regram') { delete s.gram; savePages(); const gb = b.closest('.trans').querySelector('button[data-a="gram"]'); b.closest('.gram').textContent = ''; gb.click(); return; }
   if (b.dataset.a === 'gram') {
     const out = b.closest('.trans').querySelector('.gram');
     if (out.childElementCount) { out.textContent = ''; b.textContent = s.gram ? 'Ver explicación' : '¿Por qué se escribe así?'; return; }
@@ -1185,7 +1187,7 @@ $('text').addEventListener('click', async e => {
       const g = parseJSON(await ai(`Sentence from an English science text: "${s.en}"
 The reader is a Spanish speaker who is still learning English verb tenses. Explain briefly, in simple Spanish.
 Return ONLY JSON: {"verbos":[{"t":"exact verb phrase from the sentence","tiempo":"tense name in Spanish","porque":"why this tense is used here, max 15 words"}],"estructura":"who does what in the sentence, max 20 words","ejemplo_en":"short everyday English sentence with the same structure","ejemplo_es":"its Spanish translation"}
-Include at most 3 verbs, the most important ones.`, { json: true, fast: true }));
+Include EVERY verb form in the sentence, in the order they appear: conjugated verbs, passives, modals, infinitives (to + verb), gerunds and participles used as verbs. Keep each explanation short.`, { json: true, fast: true }));
       s.gram = g; savePages(); clearInterval(tk); renderGram(out, g); b.textContent = 'Ocultar explicación';
     } catch (err) { clearInterval(tk); out.textContent = err.message; }
     b.disabled = false;
