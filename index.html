@@ -376,8 +376,12 @@ nav#nav .n:empty{display:none}
 <style>
 .set{display:grid;gap:16px;max-width:760px}
 .set label.f{display:grid;gap:4px;font-weight:500}
-.models{display:grid;gap:6px;max-height:380px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:6px}
-.models button{display:flex;justify-content:space-between;gap:8px;text-align:left;align-items:center;flex-wrap:wrap;padding:8px 12px}
+.models{display:flex;flex-direction:column;gap:6px;max-height:420px;overflow-y:auto;border:1px solid var(--line);border-radius:12px;padding:6px}
+.models button{flex:none;height:auto;display:grid;gap:6px;text-align:left;padding:10px 12px;line-height:1.3}
+.models button .mn{display:grid;gap:1px}
+.models button .mn b{font-size:16px;overflow-wrap:anywhere}
+.models button .mn span{font-size:13px;color:var(--soft)}
+.models button .row{gap:6px}
 .models button.sel{border-color:var(--blue);background:var(--verb)}
 .tag{font-size:12px;border-radius:7px;padding:2px 8px;white-space:nowrap}
 .tag.free{background:light-dark(#e6f5ec,#173a28);color:var(--green)}
@@ -1459,7 +1463,7 @@ function showModels() {
   if (!list.length) box.append(el('p', 'note', 'No hay modelos que coincidan.'));
   list.forEach(m => {
     const b = btn(''); if (m.id === $('model').value) b.classList.add('sel');
-    const name = el('span'); name.append(el('b', '', m.id)); if (m.label && m.label !== m.id) name.append(el('span', 'note', ' · ' + m.label));
+    const name = el('span', 'mn'); name.append(el('b', '', m.id)); if (m.label && m.label !== m.id) name.append(el('span', '', m.label));
     const tags = el('span', 'row'); tags.append(el('span', 'tag ' + m.cls, m.tag), el('span', 'tag ' + (m.vision ? 'free' : 'maybe'), m.vision ? 'Lee fotos' : 'Solo texto o sin confirmar'));
     b.append(name, tags); b.onclick = () => { $('model').value = m.id; showModels(); $('aimsg').textContent = 'Elegiste ' + m.id + '. Toca "Guardar y probar".'; };
     box.append(b);
