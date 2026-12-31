@@ -115,14 +115,11 @@ nav#nav .n:empty{display:none}
 .home .card > button{justify-self:start;margin-top:4px}
 .home .setup{border:2px solid var(--blue)}
 .home .cont{grid-column:1/-1;border-left:6px solid var(--blue)}
-.credit{text-align:center;color:var(--soft);font-size:14px;margin:28px 0 0}
-.credit b{color:var(--ink);font-weight:600}
-.credit a{color:inherit}
+
 </style>
 <section id="t-inicio">
   <div class="hello"><h2 id="hello">Hola</h2><p id="today"></p></div>
   <div class="home" id="home"></div>
-  <p class="credit">Creada por <b>Juan Camilo Rodríguez Moreno</b></p>
 </section>
 
 <!-- ================= BIBLIOTECA (proyectos) ================= -->
@@ -489,6 +486,20 @@ code{background:var(--verb);border-radius:5px;padding:1px 6px;font-size:14px;ove
   </div>
 </section>
 
+<!-- ================= PIE DE PÁGINA (aparece al final de todas las pantallas) ================= -->
+<style>
+footer.app{margin:40px -16px 0;padding:22px 16px 8px;border-top:1px solid var(--line);text-align:center;display:grid;gap:4px;justify-items:center}
+footer.app .brand{display:flex;align-items:center;gap:8px;font-weight:600;color:var(--ink)}
+footer.app .brand img{width:26px;height:26px;border-radius:7px}
+footer.app p{margin:0;font-size:14px;color:var(--soft)}
+footer.app p b{color:var(--ink);font-weight:600}
+footer.app a{color:var(--soft)}
+</style>
+<footer class="app">
+  <span class="brand"><img src="icons/icon-192.png" alt="">Lector de inglés científico</span>
+  <p>Creada y desarrollada por <b>Juan Camilo Rodríguez Moreno</b></p>
+  <p>© 2026 · <a href="https://github.com/JuanCRoMo/lector-ingles" target="_blank" rel="noopener">github.com/JuanCRoMo</a></p>
+</footer>
 </main>
 
 <!-- ================= HOJA DE PALABRA, DIÁLOGOS Y AVISOS ================= -->
