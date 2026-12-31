@@ -15,6 +15,7 @@ App web para leer libros y artículos de ciencia en inglés a partir de fotos, P
 - Tocas cualquier palabra para ver su significado y guardarla en tu vocabulario.
 - Repasas tus palabras con tarjetas de repetición espaciada.
 - Practicas pronunciación con el micrófono.
+- Tiene una guía de uso que aparece la primera vez y se puede volver a ver desde Ajustes.
 - Tiene 20 lecciones de gramática que funcionan sin internet y sin IA.
 - Guarda tu progreso en el navegador: racha de días, páginas, lecciones y palabras.
 
@@ -30,7 +31,7 @@ Todo se guarda en el navegador de cada persona. La app no tiene servidor propio 
 
 1. Entra a https://aistudio.google.com/apikey con una cuenta de Gmail personal. Las cuentas de universidad a veces lo tienen bloqueado.
 2. Toca **Create API key** y elige o crea un proyecto.
-3. Copia la clave, que empieza por `AIza`.
+3. Copia la clave completa (es una línea larga de letras, números y símbolos).
 4. En la app, ve a **Ajustes**. En **Servicio** elige **Google AI Studio (Gemini)** y pega la clave.
 5. Toca **Ver modelos disponibles** y elige uno marcado como **Gratis** que diga **Lee fotos**, idealmente un *Flash*.
 6. Toca **Guardar y probar**. Cuando diga "Conexión correcta", ve a **Leer** y toma la primera foto.

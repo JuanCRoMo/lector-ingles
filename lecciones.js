@@ -243,7 +243,7 @@ window.LECCIONES = [
   quiz: [
     ['Adverbio de "careful":', ['carefuly', 'carefully', 'carefull'], 1, 'careful + ly = carefully (dos L).'],
     ['Adverbio de "basic":', ['basicly', 'basically', 'basicaly'], 1, 'Terminados en -ic → -ically.'],
-    ['"largely" significa:', ['largamente', 'en gran parte', 'grandemente largo'], 1, 'Falso amigo: largely = mostly = en gran parte.'],
+    ['"largely" significa:', ['largamente', 'en gran parte', 'grandemente largo'], 1, 'Palabra engañosa: largely = mostly = en gran parte.'],
     ['"She sings ___." (bien)', ['good', 'well', 'goodly'], 1, 'good es adjetivo; el adverbio es well.']
   ] },
 
@@ -413,7 +413,7 @@ window.LECCIONES = [
     ['"break down" en bioquímica:', ['descomponer', 'romper el corazón', 'bajar'], 0, 'Enzymes break down molecules.']
   ] },
 
-{ id: 'falsos', t: 'Falsos amigos', lvl: 'A2',
+{ id: 'falsos', t: 'Palabras engañosas: parecen español, pero no lo son', lvl: 'A2',
   intro: 'Son palabras que se parecen al español pero significan otra cosa. Son la causa número uno de malas traducciones mentales.',
   rules: [
     'actually = en realidad (no "actualmente"; actualmente = currently).',
@@ -431,7 +431,7 @@ window.LECCIONES = [
     ['I realized the result was wrong.', 'Me di cuenta de que el resultado estaba mal.'],
     ['The kidney removes waste.', 'El riñón elimina los desechos.']
   ],
-  tip: 'Cuando una palabra parecida al español no tenga sentido en la oración, sospecha que es un falso amigo y tócala para revisar.',
+  tip: 'Cuando una palabra parecida al español no tenga sentido en la oración, sospecha que es una palabra engañosa y tócala para revisar.',
   quiz: [
     ['"actually" significa:', ['actualmente', 'en realidad', 'activamente'], 1, 'actualmente = currently.'],
     ['"large" significa:', ['largo', 'grande', 'lejano'], 1, 'largo = long.'],
