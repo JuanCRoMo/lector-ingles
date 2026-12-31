@@ -230,7 +230,10 @@ nav#nav .n:empty{display:none}
   <div class="rtop"><button class="sm" type="button" id="backProj" aria-label="Volver al proyecto">←</button><div class="t"><h2 id="rtitle"></h2><p class="es" id="rtitle_es"></p></div></div>
   <div class="tools" id="tools">
     <button class="pri sm" id="playAll" type="button">▶ Escuchar</button>
-    <button id="stopAll" type="button" class="sm hide">Detener</button>
+    <button id="backBtn" type="button" class="sm hide" aria-label="Oración anterior" title="Oración anterior">⏮</button>
+    <button id="pauseBtn" type="button" class="sm pri hide">❚❚ Pausar</button>
+    <button id="fwdBtn" type="button" class="sm hide" aria-label="Oración siguiente" title="Oración siguiente">⏭</button>
+    <button id="stopAll" type="button" class="sm hide" aria-label="Detener" title="Detener">■</button>
     <select id="rate" aria-label="Velocidad"><option value="0.7">Lenta</option><option value="0.85" selected>Media</option><option value="1">Normal</option></select>
     <label><input type="checkbox" id="verbs" checked> Verbos</label>
     <label><input type="checkbox" id="allTrans"> Traducciones</label>
@@ -426,6 +429,10 @@ code{background:var(--verb);border-radius:5px;padding:1px 6px;font-size:14px;ove
     </div>
 
     <div class="card">
+      <h3>Créditos</h3>
+      <p class="note">Diccionario inglés–español: datos de Wiktionary y Wikcionario (vía kaikki.org y el proyecto Langle), licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>. Lector de PDF: pdf.js (Mozilla). Más detalles en el archivo dict/LEEME.md del repositorio.</p>
+    </div>
+    <div class="card">
       <h3>Compartir la app</h3>
       <p>Pasa el enlace. Cada persona escribe su nombre, crea su propia clave gratis con la guía y su progreso queda en su propio teléfono.</p>
     </div>
@@ -444,6 +451,14 @@ code{background:var(--verb);border-radius:5px;padding:1px 6px;font-size:14px;ove
 .sheet .ipa{color:var(--soft)}
 .sheet .es{font-size:20px;color:var(--green);font-weight:600}
 .sheet .x{margin-left:auto}
+.sheet .in{max-height:78vh;overflow:auto}
+.dict{display:grid;gap:2px;font-size:16px}
+.dict:empty{display:none}
+.dict .lem{font-size:14px;color:var(--blue);margin-bottom:2px}
+.dict .sn{display:flex;gap:8px}
+.dict .sn i{font-style:normal;color:var(--soft);font-size:13px;min-width:44px;padding-top:2px}
+.dict .src{font-size:12px;color:var(--soft);margin-top:2px}
+a.wr{display:inline-flex;align-items:center;min-height:36px;padding:0 11px;font-size:14px;border-radius:12px;border:1px solid var(--line);background:var(--panel);text-decoration:none;font-weight:500}
 .modal{position:fixed;inset:0;z-index:20;background:rgba(20,16,30,.55);display:grid;place-items:center;padding:16px}
 .modal .card{max-width:460px;width:100%;display:grid;gap:12px}
 .modal h3{font-size:24px;color:var(--blue);font-weight:500;margin:0}
@@ -459,7 +474,9 @@ code{background:var(--verb);border-radius:5px;padding:1px 6px;font-size:14px;ove
   <div class="es" id="ses"></div>
   <div id="sdef"></div>
   <div class="note" id="sparts"></div>
-  <div class="row"><button id="ssay" type="button" class="sm">Escuchar</button><button id="sslow" type="button" class="sm">Lento</button><button id="smic" type="button" class="sm">Practicar</button><button class="pri" id="sadd" type="button">Agregar a mis palabras</button></div>
+  <div id="sdict" class="dict"></div>
+  <div class="row"><button id="ssay" type="button" class="sm">Escuchar</button><button id="sslow" type="button" class="sm">Lento</button><button id="smic" type="button" class="sm">Practicar</button><a id="swr" class="wr" href="#" target="_blank" rel="noopener">WordReference ↗</a><button id="sctx" type="button" class="sm">Explicar en esta oración</button></div>
+  <button class="pri" id="sadd" type="button">Agregar a mis palabras</button>
   <div class="note" id="smsg" aria-live="polite"></div>
 </div></div>
 
@@ -714,7 +731,17 @@ const rate = () => parseFloat($('rate').value);
 let speakRun = 0;
 function voices() { try { return speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang)); } catch (e) { return []; } }
 function pickVoice() { const vs = voices(); return vs.find(v => v.name === S.voice) || vs.find(v => /en-US/i.test(v.lang) && /Google|Natural|Samantha/i.test(v.name)) || vs.find(v => /en-US/i.test(v.lang)) || vs[0]; }
-function stopSpeak() { speakRun++; try { speechSynthesis.cancel(); } catch (e) {} document.querySelectorAll('.sent.now').forEach(s => s.classList.remove('now')); $('stopAll').classList.add('hide'); $('playAll').classList.remove('hide'); }
+/* Estado de la lectura en voz alta: 'idle' (quieta), 'play' (leyendo) o 'pause' (en pausa).
+   Pausar no usa speechSynthesis.pause() porque en Android no funciona bien:
+   se cancela la voz y se recuerda la oración, y al continuar se lee desde su inicio. */
+const R = { state: 'idle', idx: 0 };
+function readUI() {
+  const st = R.state;
+  $('playAll').classList.toggle('hide', st === 'play'); $('playAll').textContent = st === 'pause' ? '▶ Continuar' : '▶ Escuchar';
+  $('pauseBtn').classList.toggle('hide', st !== 'play');
+  ['backBtn', 'fwdBtn', 'stopAll'].forEach(i => $(i).classList.toggle('hide', st === 'idle'));
+}
+function stopSpeak() { speakRun++; try { speechSynthesis.cancel(); } catch (e) {} document.querySelectorAll('.sent.now').forEach(s => s.classList.remove('now')); R.state = 'idle'; R.idx = 0; readUI(); }
 function say(text, r = rate(), onstart) {
   return new Promise(res => {
     if (!('speechSynthesis' in window)) return res();
@@ -989,6 +1016,7 @@ function renderSentence(s, idx) {
   return span;
 }
 function renderPage(p) {
+  setTimeout(() => loadDict().catch(() => {}), 800);
   $('rtitle').textContent = (p.bookPage ? 'p. ' + p.bookPage + ' · ' : '') + (p.title || 'Página'); $('rtitle_es').textContent = p.title_es || '';
   const box = $('text'); box.textContent = ''; let idx = 0;
   (p.paragraphs || []).forEach(par => {
@@ -1033,17 +1061,25 @@ const setFs = d => { S.fs = Math.min(26, Math.max(15, S.fs + d)); save('fs', S.f
 $('fsDown').onclick = () => setFs(-1); $('fsUp').onclick = () => setFs(1);
 $('playSum').onclick = () => sayOne(S.page?.summary || '');
 addEventListener('scroll', () => { if (S.tab !== 'leer') return; const t = $('text'), r = t.getBoundingClientRect(), h = t.offsetHeight - innerHeight * .6; $('rprog').style.width = Math.max(0, Math.min(100, -r.top / Math.max(1, h) * 100)) + '%'; }, { passive: true });
-$('playAll').onclick = async () => {
-  if (!S.page) return; stopSpeak(); const my = speakRun;
-  $('playAll').classList.add('hide'); $('stopAll').classList.remove('hide');
-  const sents = [...document.querySelectorAll('#text .sent')];
-  for (let i = 0; i < sents.length; i++) {
+const sentEls = () => [...document.querySelectorAll('#text .sent')];
+function markSent(i, scroll = true) { const ss = sentEls(); ss.forEach(s => s.classList.remove('now')); if (ss[i]) { ss[i].classList.add('now'); if (scroll) ss[i].scrollIntoView({ block: 'center', behavior: 'smooth' }); } }
+async function playFrom(i) {
+  speakRun++; try { speechSynthesis.cancel(); } catch (e) {} const my = speakRun, ss = sentEls();
+  R.state = 'play'; readUI();
+  for (let k = Math.max(0, i); k < ss.length; k++) {
     if (my !== speakRun) return;
-    await say(sents[i].dataset.en, rate(), () => { sents.forEach(s => s.classList.remove('now')); sents[i].classList.add('now'); sents[i].scrollIntoView({ block: 'center', behavior: 'smooth' }); setLast(i); track('sents'); });
+    R.idx = k;
+    await say(ss[k].dataset.en, rate(), () => { if (my === speakRun) { markSent(k); setLast(k); track('sents'); } });
   }
   if (my === speakRun) stopSpeak();
-};
+}
+$('playAll').onclick = () => { if (!S.page) return; playFrom(R.state === 'pause' ? R.idx : 0); };
+$('pauseBtn').onclick = () => { speakRun++; try { speechSynthesis.cancel(); } catch (e) {} R.state = 'pause'; readUI(); markSent(R.idx, false); };
+const step = d => { const n = sentEls().length, j = Math.min(n - 1, Math.max(0, R.idx + d)); if (R.state === 'play') playFrom(j); else { R.idx = j; markSent(j); } };
+$('backBtn').onclick = () => step(-1);
+$('fwdBtn').onclick = () => step(1);
 $('stopAll').onclick = stopSpeak;
+$('rate').onchange = () => { if (R.state === 'play') playFrom(R.idx); };
 
 $('text').addEventListener('click', async e => {
   const w = e.target.closest('.w'); if (w) { setLast(+w.closest('.sent').dataset.i); openWord(w.dataset.w, w.closest('.sent').dataset.en); return; }
@@ -1075,23 +1111,113 @@ $('text').addEventListener('click', async e => {
 });
 $('text').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('w')) { e.preventDefault(); e.target.click(); } });
 
+/* ----- DICCIONARIO LOCAL inglés–español -----
+   Archivo dict/en-es.json (Wiktionary, CC BY-SA 4.0; ver dict/LEEME.md).
+   Se descarga una sola vez (~1 MB comprimido) y se guarda en IndexedDB para
+   funcionar sin internet. No gasta cupo de la IA. */
+const DICT_VER = 'en-es-2026.1224.1-a';
+let DICT = null, dictLoading = null;
+function idb() { return new Promise((res, rej) => { const r = indexedDB.open('lector', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+async function idbGet(k) { try { const db = await idb(); return await new Promise(res => { const t = db.transaction('kv').objectStore('kv').get(k); t.onsuccess = () => res(t.result); t.onerror = () => res(null); }); } catch (e) { return null; } }
+async function idbSet(k, v) { try { const db = await idb(); db.transaction('kv', 'readwrite').objectStore('kv').put(v, k); } catch (e) {} }
+function loadDict() {
+  if (DICT) return Promise.resolve(DICT);
+  return dictLoading ||= (async () => {
+    const cached = await idbGet(DICT_VER); if (cached) return DICT = cached;
+    const r = await fetch('dict/en-es.json'); if (!r.ok) throw new Error('No se pudo descargar el diccionario.');
+    DICT = await r.json(); idbSet(DICT_VER, DICT); return DICT;
+  })().catch(e => { dictLoading = null; throw e; });
+}
+// Formas irregulares frecuentes (verbos y plurales científicos) → forma base.
+const IRR = {};
+('be:was,were,been,is,are,am|go:went,gone,goes|find:found|make:made|take:took,taken|begin:began,begun|become:became|give:gave,given|grow:grew,grown|keep:kept|lose:lost|mean:meant|run:ran|see:saw,seen|think:thought|understand:understood|lead:led|arise:arose,arisen|break:broke,broken|sell:sold|wake:woke,woken|know:knew,known|show:shown|hold:held|bring:brought|buy:bought|catch:caught|choose:chose,chosen|do:did,done,does|draw:drew,drawn|drive:drove,driven|eat:ate,eaten|fall:fell,fallen|feel:felt|fight:fought|fly:flew,flown,flies|forget:forgot,forgotten|get:got,gotten|have:had,has|hear:heard|hide:hid,hidden|lay:laid|leave:left|lend:lent|lie:lain|meet:met|pay:paid|ride:rode,ridden|rise:rose,risen|say:said|send:sent|shake:shook,shaken|shine:shone|shoot:shot|sing:sang,sung|sink:sank,sunk|sit:sat|sleep:slept|speak:spoke,spoken|spend:spent|stand:stood|steal:stole,stolen|stick:stuck|strike:struck|swim:swam,swum|teach:taught|tell:told|throw:threw,thrown|wear:wore,worn|win:won|write:wrote,written|bind:bound|build:built|dig:dug|feed:fed|freeze:froze,frozen|seek:sought|shed:shed|spin:spun|split:split|swell:swollen|tear:tore,torn|undergo:underwent,undergone|withdraw:withdrew,withdrawn|mouse:mice|foot:feet|tooth:teeth|child:children|man:men|woman:women|larva:larvae|alga:algae|vertebra:vertebrae|bacterium:bacteria|fungus:fungi|nucleus:nuclei|stimulus:stimuli|mitochondrion:mitochondria|phenomenon:phenomena|criterion:criteria|analysis:analyses|hypothesis:hypotheses|axis:axes|ovum:ova|medium:media|index:indices|matrix:matrices|appendix:appendices|leaf:leaves|life:lives|half:halves|good:better,best|bad:worse,worst')
+  .split('|').forEach(g => { const [b, fs] = g.split(':'); fs.split(',').forEach(f => IRR[f] = b); });
+/* Devuelve { key, note } con la entrada encontrada y una nota de gramática
+   (por ejemplo "pasado o participio de evolve"). */
+function dictLookup(word) {
+  if (!DICT) return null;
+  const w = key(word).replace(/'s$/, '');
+  const has = k => k && DICT[k] ? k : null;
+  const isVerb = k => (DICT[k] || []).some(x => x[0] === 'verbo');
+  const isNoun = k => (DICT[k] || []).some(x => x[0] === 'sust.');
+  if (has(w)) return { key: w, note: '' };
+  if (has(word.toLowerCase())) return { key: word.toLowerCase(), note: '' };
+  if (IRR[w] && has(IRR[w])) { const b = IRR[w]; return { key: b, note: isVerb(b) ? 'forma irregular de ' + b : 'plural irregular de ' + b }; }
+  const tries = [];
+  const add = (base, note) => tries.push([base, note]);
+  const dbl = x => /([bcdfgklmnprstvz])\1$/.test(x) ? x.slice(0, -1) : null;
+  if (/ies$/.test(w)) add(w.slice(0, -3) + 'y', 's');
+  if (/ied$/.test(w)) add(w.slice(0, -3) + 'y', 'ed');
+  if (/ed$/.test(w)) { const r = w.slice(0, -2); add(r, 'ed'); add(r + 'e', 'ed'); add(dbl(r), 'ed'); add(w.slice(0, -1), 'ed'); }
+  if (/ing$/.test(w)) { const r = w.slice(0, -3); add(r, 'ing'); add(r + 'e', 'ing'); add(dbl(r), 'ing'); if (/y$/.test(r)) add(r.slice(0, -1) + 'ie', 'ing'); }
+  if (/(ses|xes|zes|ches|shes|oes)$/.test(w)) add(w.slice(0, -2), 's');
+  if (/s$/.test(w) && !/ss$/.test(w)) add(w.slice(0, -1), 's');
+  if (/ically$/.test(w)) add(w.slice(0, -4), 'ly');
+  if (/ily$/.test(w)) add(w.slice(0, -3) + 'y', 'ly');
+  if (/ly$/.test(w)) { add(w.slice(0, -2), 'ly'); add(w.slice(0, -2) + 'le', 'ly'); }
+  if (/ier$|iest$/.test(w)) add(w.replace(/ier$|iest$/, 'y'), 'cmp');
+  if (/er$|est$/.test(w)) { const r = w.replace(/er$|est$/, ''); add(r, 'cmp'); add(r + 'e', 'cmp'); add(dbl(r), 'cmp'); }
+  if (/i$/.test(w)) add(w.slice(0, -1) + 'us', 'pl'); if (/a$/.test(w)) { add(w.slice(0, -1) + 'um', 'pl'); add(w.slice(0, -1) + 'on', 'pl'); }
+  if (/ae$/.test(w)) add(w.slice(0, -1), 'pl'); if (/es$/.test(w)) add(w.slice(0, -2) + 'is', 'pl');
+  for (const [b, t] of tries) {
+    if (!has(b)) continue;
+    const v = isVerb(b), n = isNoun(b);
+    const note = t === 'ed' ? (v ? 'pasado o participio de ' + b : 'forma de ' + b)
+      : t === 'ing' ? 'forma -ing de ' + b + ' (gerundio: "' + b + '" + -ando/-iendo)'
+      : t === 's' ? (v && n ? 'plural de ' + b + ' o verbo en 3.ª persona' : v ? b + ' en 3.ª persona (he/she/it)' : 'plural de ' + b)
+      : t === 'ly' ? 'adverbio de ' + b + ' (-ly = -mente)'
+      : t === 'cmp' ? 'comparativo o superlativo de ' + b : 'plural de ' + b;
+    return { key: b, note };
+  }
+  return null;
+}
+const wrUrl = w => 'https://www.wordreference.com/es/translation.asp?tranword=' + encodeURIComponent(w);
+
 /* ----- hoja de palabra ----- */
 let cur = null;
+/* Orden al tocar una palabra:
+   1) glosario de la página o tus palabras (ya explicadas en contexto, gratis);
+   2) diccionario local (instantáneo, gratis, sin internet);
+   3) solo si no está en el diccionario, la IA (gasta 1 consulta).
+   El botón "Explicar en esta oración" pide a la IA el sentido exacto cuando quieras. */
 async function openWord(word, sentence) {
   cur = { word, sentence }; $('smsg').textContent = '';
   const known = glossFor(word) || vocabFor(word) || S.cache[key(word)];
-  fillSheet(known || { word, es: hasAI() ? 'Buscando significado…' : 'Configura tu IA en Ajustes para ver el significado.' });
+  fillSheet(known || { word, es: '' });
   $('sheet').classList.add('on');
-  if (!known && hasAI()) {
+  renderDict(null, 'Buscando en el diccionario…');
+  let found = null;
+  try { await loadDict(); found = dictLookup(word); } catch (e) { renderDict(null, 'Diccionario no disponible (¿sin internet la primera vez?).'); }
+  if (cur?.word !== word) return;
+  cur.dict = found; renderDict(found);
+  if (!known && !found) { if (hasAI()) explainCtx(); else $('ses').textContent = 'No está en el diccionario. Usa WordReference o configura tu IA.'; }
+}
+function renderDict(found, msg) {
+  const box = $('sdict'); box.textContent = '';
+  $('swr').href = wrUrl(found?.key || key(cur.word));
+  if (msg) { box.append(el('div', 'note', msg)); return; }
+  if (!found) return;
+  if (found.note) box.append(el('div', 'lem', found.note));
+  DICT[found.key].forEach(([p, es]) => { const r = el('div', 'sn'); r.append(el('i', '', p), el('span', '', es)); box.append(r); });
+  box.append(el('div', 'src', 'Diccionario (Wiktionary). Los significados no dependen de la oración.'));
+  if (!cur.info?.es) $('sadd').textContent = vocabFor(cur.word) ? 'Quitar de mis palabras' : 'Agregar a mis palabras';
+}
+async function explainCtx() {
+  const word = cur.word, sentence = cur.sentence;
+  if (!hasAI()) { $('smsg').textContent = 'Configura tu IA en Ajustes para explicar en contexto.'; return; }
+  $('ses').textContent = 'Buscando el sentido en esta oración…'; $('sctx').disabled = true;
+  {
     try {
       const g = parseJSON(await ai(`Word: "${word}"\nSentence from an English science text: "${sentence}"\nReturn ONLY JSON: {"word": "${word}", "lemma": "base form", "ipa": "American IPA", "pos": "sustantivo|verbo|adjetivo|adverbio|conector|artículo|preposición|pronombre", "es": "Spanish meaning in this sentence (if it is a verb form, also say the tense, e.g. 'evolucionaron (pasado simple de evolve)')", "def": "very simple English definition, max 12 words", "parts": "word-part breakdown in Spanish if useful, else ''"}`, { json: true }));
       S.cache[key(word)] = g; if (cur?.word === word) fillSheet(g);
     } catch (e) { if (cur?.word === word) $('ses').textContent = e.message; }
   }
+  $('sctx').disabled = false;
 }
+$('sctx').onclick = () => explainCtx();
 function fillSheet(g) {
   cur.info = g; $('sw').textContent = g.word || cur.word; $('sipa').textContent = g.ipa ? '/' + g.ipa.replace(/^\/|\/$/g, '') + '/' : ''; $('spos').textContent = g.pos || '';
-  $('ses').textContent = g.es || ''; $('sdef').textContent = g.def || ''; $('sparts').textContent = g.parts || '';
+  $('ses').textContent = g.es ? (glossFor(cur.word) || S.cache[key(cur.word)] ? 'En este texto: ' : '') + g.es : ''; $('sdef').textContent = g.def || ''; $('sparts').textContent = g.parts || '';
   $('sadd').textContent = vocabFor(cur.word) ? 'Quitar de mis palabras' : 'Agregar a mis palabras';
 }
 $('sclose').onclick = () => $('sheet').classList.remove('on');
@@ -1103,7 +1229,9 @@ $('sadd').onclick = () => {
   const has = vocabFor(cur.word);
   if (has) { delete S.vocab[has.id]; saveVocab(); toast('Quitada de tus palabras'); }
   else {
-    const g = cur.info || {}; if (!g.es || /Buscando|Configura/.test(g.es)) { $('smsg').textContent = 'Espera a que cargue el significado.'; return; }
+    let g = cur.info || {};
+    if ((!g.es || /Buscando/.test(g.es)) && cur.dict) { const ss = DICT[cur.dict.key]; g = { word: cur.word, lemma: cur.dict.key, pos: (ss[0][0] || ''), es: ss.slice(0, 3).map(x => x[1]).join('; '), def: cur.dict.note, parts: '' }; }
+    if (!g.es || /Buscando/.test(g.es)) { $('smsg').textContent = 'Espera a que cargue el significado.'; return; }
     const id = key(g.lemma || cur.word).replace(/[^a-z0-9-]/g, '-') || 'w' + Date.now();
     S.vocab[id] = { id, word: g.word || cur.word, lemma: g.lemma || '', ipa: g.ipa || '', pos: g.pos || '', es: g.es, def: g.def || '', parts: g.parts || '', example: cur.sentence || '', source: S.page?.title || '', projectId: S.page?.projectId || '', added: Date.now(), box: 0, due: Date.now(), reviews: 0 };
     saveVocab(); track('words'); toast('Guardada. Aparecerá en Repasar.');

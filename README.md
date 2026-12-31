@@ -3,6 +3,7 @@
 App web para leer libros y artículos de ciencia en inglés a partir de fotos, PDF o texto pegado. Sirve para aprender inglés mientras estudias.
 
 - **Proyectos:** cada libro o artículo tiene su propio espacio, con sus páginas (ordenadas por número de página) y sus palabras.
+- **Diccionario local:** al tocar una palabra aparece al instante su traducción desde un diccionario inglés–español guardado en el teléfono (Wiktionary, CC BY-SA 4.0; ver `dict/LEEME.md`), con enlace a WordReference. Funciona sin internet y no gasta cupo de la IA.
 - **PDF:** el texto se extrae dentro del navegador con pdf.js. A la IA solo se le envía texto, que es más exacto que una foto. Si el PDF es escaneado, la página se lee como imagen.
 
 - Toma una foto de la página y la IA copia el texto oración por oración.
