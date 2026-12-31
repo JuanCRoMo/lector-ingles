@@ -3,6 +3,7 @@
   "short_name": "Lector",
   "description": "Lee libros y artículos de ciencia en inglés desde fotos o PDF, con traducción, audio, vocabulario y lecciones de gramática.",
   "lang": "es",
+  "author": "Juan Camilo Rodríguez Moreno",
   "start_url": "./#inicio",
   "scope": "./",
   "display": "standalone",

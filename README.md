@@ -1,5 +1,7 @@
 # Lector de inglés científico
 
+Creada y desarrollada por **Juan Camilo Rodríguez Moreno** ([@JuanCRoMo](https://github.com/JuanCRoMo)).
+
 App web para leer libros y artículos de ciencia en inglés a partir de fotos, PDF o texto pegado. Sirve para aprender inglés mientras estudias.
 
 - **Proyectos:** cada libro o artículo tiene su propio espacio, con sus páginas (ordenadas por número de página) y sus palabras.

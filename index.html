@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#ec9a7c">
+<meta name="author" content="Juan Camilo Rodríguez Moreno">
 <title>Lector de inglés científico</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
@@ -14,6 +15,7 @@
 <!--
   LECTOR DE INGLÉS CIENTÍFICO · versión independiente (v2: proyectos)
   ===================================================================
+  Creada y desarrollada por Juan Camilo Rodríguez Moreno (github.com/JuanCRoMo).
   Qué es: app web para leer libros y artículos de ciencia en inglés a partir
   de fotos, PDF o texto pegado, con traducción oculta, audio, vocabulario,
   tarjetas de repaso, lecciones de gramática y registro de progreso.
@@ -113,10 +115,14 @@ nav#nav .n:empty{display:none}
 .home .card > button{justify-self:start;margin-top:4px}
 .home .setup{border:2px solid var(--blue)}
 .home .cont{grid-column:1/-1;border-left:6px solid var(--blue)}
+.credit{text-align:center;color:var(--soft);font-size:14px;margin:28px 0 0}
+.credit b{color:var(--ink);font-weight:600}
+.credit a{color:inherit}
 </style>
 <section id="t-inicio">
   <div class="hello"><h2 id="hello">Hola</h2><p id="today"></p></div>
   <div class="home" id="home"></div>
+  <p class="credit">Creada por <b>Juan Camilo Rodríguez Moreno</b></p>
 </section>
 
 <!-- ================= BIBLIOTECA (proyectos) ================= -->
@@ -468,6 +474,11 @@ code{background:var(--verb);border-radius:5px;padding:1px 6px;font-size:14px;ove
     </div>
 
     <div class="card">
+      <h3>Acerca de</h3>
+      <p><b>Lector de inglés científico</b> fue creada y desarrollada por <b>Juan Camilo Rodríguez Moreno</b>, estudiante de Ingeniería Biológica de la Universidad Nacional de Colombia, para aprender inglés leyendo ciencia.</p>
+      <p class="note">Código: <a href="https://github.com/JuanCRoMo/lector-ingles" target="_blank" rel="noopener">github.com/JuanCRoMo/lector-ingles</a></p>
+    </div>
+    <div class="card">
       <h3>Créditos</h3>
       <p class="note">Diccionario inglés–español: datos de Wiktionary y Wikcionario (vía kaikki.org y el proyecto Langle), licencia <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>. Lector de PDF: pdf.js (Mozilla). Más detalles en el archivo dict/LEEME.md del repositorio.</p>
     </div>
@@ -482,8 +493,8 @@ code{background:var(--verb);border-radius:5px;padding:1px 6px;font-size:14px;ove
 
 <!-- ================= HOJA DE PALABRA, DIÁLOGOS Y AVISOS ================= -->
 <style>
-.sheet{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--panel);border-top:3px solid var(--coral);border-radius:18px 18px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.18);padding:16px 16px calc(20px + env(safe-area-inset-bottom));transform:translateY(110%);transition:transform .2s}
-.sheet.on{transform:none}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--panel);border-top:3px solid var(--coral);border-radius:18px 18px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.18);padding:16px 16px calc(20px + env(safe-area-inset-bottom));transform:translateY(110%);visibility:hidden;transition:transform .2s,visibility 0s .2s}
+.sheet.on{transform:none;visibility:visible;transition:transform .2s}
 .sheet .in{max-width:720px;margin:0 auto;display:grid;gap:8px}
 .sheet .top{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
 .sheet .top b{font-size:28px;color:var(--blue);font-weight:600}
@@ -524,6 +535,7 @@ a.wr{display:inline-flex;align-items:center;min-height:36px;padding:0 11px;font-
   <p>Esta app te ayuda a leer libros y artículos de ciencia en inglés y a aprender gramática. ¿Cómo te llamas?</p>
   <input type="text" id="wname" placeholder="Tu nombre" autocomplete="given-name">
   <button class="pri" type="button" id="wgo">Empezar</button>
+  <p class="note" style="text-align:center;margin:0">Creada por Juan Camilo Rodríguez Moreno</p>
 </div></div>
 
 <div class="modal hide" id="projModal"><div class="card">
